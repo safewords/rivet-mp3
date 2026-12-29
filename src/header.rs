@@ -17,6 +17,7 @@ pub enum Version {
 
 impl Version {
     /// MPEG-2 and MPEG-2.5 share the lower-sampling-frequency syntax.
+    #[must_use]
     pub fn is_lsf(self) -> bool {
         self != Version::Mpeg1
     }
@@ -47,7 +48,7 @@ pub enum Mode {
     Mono,
 }
 
-/// The bit rates (kbit/s) by layer and bitrate_index; index 0 is free
+/// The bit rates (kbit/s) by layer and `bitrate_index`; index 0 is free
 /// format (15 is forbidden). ISO/IEC 11172-3 2.4.2.3.
 pub const BITRATES_MPEG1: [[u32; 15]; 3] = [
     [
@@ -71,7 +72,7 @@ pub const BITRATES_LSF: [[u32; 15]; 3] = [
 ];
 
 /// Sampling frequencies by version (MPEG-1, MPEG-2, MPEG-2.5) and
-/// sampling_frequency index.
+/// `sampling_frequency` index.
 pub const SAMPLE_RATES: [[u32; 3]; 3] = [
     [44_100, 48_000, 32_000],
     [22_050, 24_000, 16_000],
@@ -80,12 +81,16 @@ pub const SAMPLE_RATES: [[u32; 3]; 3] = [
 
 /// A parsed frame header.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one flag per bit of the header"
+)]
 pub struct FrameHeader {
     /// MPEG-1, MPEG-2 (LSF) or MPEG-2.5.
     pub version: Version,
     /// Layer I, II or III.
     pub layer: Layer,
-    /// A 16-bit CRC follows the header (protection_bit 0).
+    /// A 16-bit CRC follows the header (`protection_bit` 0).
     pub crc: bool,
     /// 1–14; 0 is free format.
     pub bitrate_index: u8,
@@ -97,7 +102,7 @@ pub struct FrameHeader {
     pub private: bool,
     /// The channel mode.
     pub mode: Mode,
-    /// mode_extension (meaningful in joint stereo).
+    /// `mode_extension` (meaningful in joint stereo).
     pub mode_extension: u8,
     /// The copyright bit.
     pub copyright: bool,
@@ -111,6 +116,11 @@ impl FrameHeader {
     /// Parse the four header bytes. Refuses a missing syncword and every
     /// reserved value (version 01, layer 00, bitrate index 15, sampling
     /// index 3, emphasis 2).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`](crate::Error::Invalid) for those, and when `b` is
+    /// shorter than four bytes.
     pub fn parse(b: &[u8]) -> Result<FrameHeader> {
         if b.len() < 4 {
             return Err(invalid("frame header is four bytes"));
@@ -166,6 +176,7 @@ impl FrameHeader {
     }
 
     /// The four header bytes.
+    #[must_use]
     pub fn to_bytes(&self) -> [u8; 4] {
         let version = match self.version {
             Version::Mpeg25 => 0,
@@ -200,11 +211,13 @@ impl FrameHeader {
     }
 
     /// 1 (mono) or 2.
+    #[must_use]
     pub fn channels(&self) -> usize {
         if self.mode == Mode::Mono { 1 } else { 2 }
     }
 
     /// The sampling frequency in Hz.
+    #[must_use]
     pub fn sample_rate(&self) -> u32 {
         SAMPLE_RATES[self.version_index()][usize::from(self.sample_rate_index)]
     }
@@ -226,6 +239,7 @@ impl FrameHeader {
     }
 
     /// The bit rate in bit/s; 0 for free format.
+    #[must_use]
     pub fn bitrate(&self) -> u32 {
         let table = if self.version.is_lsf() {
             &BITRATES_LSF
@@ -235,29 +249,32 @@ impl FrameHeader {
         table[self.layer_index()][usize::from(self.bitrate_index)] * 1000
     }
 
-    /// bitrate_index 0: the rate is fixed but not signalled.
+    /// `bitrate_index` 0: the rate is fixed but not signalled.
+    #[must_use]
     pub fn is_free_format(&self) -> bool {
         self.bitrate_index == 0
     }
 
     /// PCM samples per channel the frame decodes to.
+    #[must_use]
     pub fn samples(&self) -> usize {
         match (self.layer, self.version.is_lsf()) {
             (Layer::I, _) => 384,
-            (Layer::II, _) => 1152,
-            (Layer::III, false) => 1152,
+            (Layer::II, _) | (Layer::III, false) => 1152,
             (Layer::III, true) => 576,
         }
     }
 
     /// Bytes per slot: 4 in Layer I, 1 otherwise.
+    #[must_use]
     pub fn slot_bytes(&self) -> usize {
         if self.layer == Layer::I { 4 } else { 1 }
     }
 
     /// Slots in a frame at `bitrate` bit/s, without padding (rounded down).
+    #[must_use]
     pub fn slots_at(&self, bitrate: u32) -> usize {
-        let fs = self.sample_rate() as u64;
+        let fs = u64::from(self.sample_rate());
         let br = u64::from(bitrate);
         (match self.layer {
             Layer::I => 12 * br / fs,
@@ -267,16 +284,19 @@ impl FrameHeader {
 
     /// The frame length in bytes at `bitrate` bit/s (pass [`Self::bitrate`],
     /// or the measured rate of a free-format stream), padding included.
+    #[must_use]
     pub fn frame_len_at(&self, bitrate: u32) -> usize {
         (self.slots_at(bitrate) + usize::from(self.padding)) * self.slot_bytes()
     }
 
     /// The frame length in bytes; `None` for free format.
+    #[must_use]
     pub fn frame_len(&self) -> Option<usize> {
         (!self.is_free_format()).then(|| self.frame_len_at(self.bitrate()))
     }
 
     /// Bytes of Layer III side information.
+    #[must_use]
     pub fn side_info_len(&self) -> usize {
         match (self.version.is_lsf(), self.channels()) {
             (false, 1) => 17,
@@ -287,6 +307,7 @@ impl FrameHeader {
     }
 
     /// Header (and CRC word) length in bytes.
+    #[must_use]
     pub fn header_len(&self) -> usize {
         if self.crc { 6 } else { 4 }
     }
@@ -294,6 +315,7 @@ impl FrameHeader {
     /// Whether `other` can follow this header in one stream: the fields a
     /// stream keeps constant (version, layer, sampling frequency) agree,
     /// and both are free format or neither is.
+    #[must_use]
     pub fn same_stream(&self, other: &FrameHeader) -> bool {
         self.version == other.version
             && self.layer == other.layer

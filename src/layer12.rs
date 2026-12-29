@@ -229,7 +229,7 @@ fn read_triple(r: &mut BitReader, class: &QuantClass) -> Result<[u32; 3]> {
             return Err(invalid("grouped codeword out of range"));
         }
         let mut v = [0; 3];
-        for x in v.iter_mut() {
+        for x in &mut v {
             *x = c % n;
             c /= n;
         }

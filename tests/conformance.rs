@@ -12,6 +12,7 @@
 //! `MP3_CONFORMANCE_DIR=DIR cargo test --release --test conformance -- --nocapture`
 //! runs this. Without the variable the test reports that it skipped.
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use mp3::{Decoder, DecoderOptions};
@@ -114,7 +115,7 @@ fn judge(name: &str, frames: &[mp3::Frame], reference: &Path) -> Outcome {
         if h.is_free_format() { " free" } else { "" },
     );
     if wrate != rate {
-        detail += &format!(" (reference rate {wrate})");
+        write!(detail, " (reference rate {wrate})").unwrap();
     }
     // Compare channel by channel where the reference has the same count; a
     // mono reference of a two-channel decode is compared with channel 0.
@@ -122,7 +123,7 @@ fn judge(name: &str, frames: &[mp3::Frame], reference: &Path) -> Outcome {
     let n_want = want.len() / wch;
     let n = n_got.min(n_want);
     if n_got != n_want {
-        detail += &format!(" (lengths {n_got} vs {n_want})");
+        write!(detail, " (lengths {n_got} vs {n_want})").unwrap();
     }
     let cmp_ch = wch.min(ch);
     let (mut sum, mut max) = (0.0f64, 0.0f64);
@@ -162,7 +163,8 @@ fn references(dir: &Path, name: &str) -> Vec<(usize, Vec<PathBuf>)> {
     if exact.exists() {
         return vec![(0, vec![exact])];
     }
-    let mut by_seg: std::collections::BTreeMap<usize, Vec<PathBuf>> = Default::default();
+    let mut by_seg: std::collections::BTreeMap<usize, Vec<PathBuf>> =
+        std::collections::BTreeMap::default();
     for e in std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()) {
         let p = e.path();
         let file = p.file_name().unwrap().to_string_lossy().to_string();

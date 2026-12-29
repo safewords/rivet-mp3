@@ -1,5 +1,5 @@
 //! Huffman coding of quantised Layer III spectra: the division into
-//! big_values pairs, count1 quadruples and zeros, the choice of regions and
+//! `big_values` pairs, count1 quadruples and zeros, the choice of regions and
 //! tables, bit counting and writing (the inverse of ISO/IEC 11172-3
 //! 2.4.3.4.4, with the tables of Annex B, Table 3-B.7).
 
@@ -12,10 +12,9 @@ use crate::tables::huffman::{
 /// 2^linbits - 1 with.
 fn capacity(table: usize) -> u32 {
     match TABLE_INFO[table] {
-        Some((0, _)) => 0,
+        Some((0, _)) | None => 0,
         Some((base, 0)) => pair_table(base).expect("table").xlen as u32 - 1,
         Some((_, lin)) => 15 + (1u32 << lin) - 1,
-        None => 0,
     }
 }
 
@@ -60,7 +59,7 @@ pub(crate) struct Coding {
     pub(crate) count1_table_b: bool,
     /// Lines in the count1 region (a multiple of 4).
     pub(crate) count1_lines: u16,
-    /// Bits of the big_values and count1 regions together.
+    /// Bits of the `big_values` and count1 regions together.
     pub(crate) bits: u32,
 }
 
@@ -278,7 +277,7 @@ pub(crate) fn choose(
     coding
 }
 
-/// Write the big_values and count1 regions of `ix` as `coding` says.
+/// Write the `big_values` and count1 regions of `ix` as `coding` says.
 pub(crate) fn write(
     w: &mut BitWriter,
     ix: &[i32; 576],

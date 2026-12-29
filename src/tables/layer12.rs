@@ -144,10 +144,9 @@ impl AllocTable {
     pub(crate) fn sblimit(self) -> usize {
         match self {
             AllocTable::A => 27,
-            AllocTable::B => 30,
+            AllocTable::B | AllocTable::Lsf => 30,
             AllocTable::C => 8,
             AllocTable::D => 12,
-            AllocTable::Lsf => 30,
         }
     }
 

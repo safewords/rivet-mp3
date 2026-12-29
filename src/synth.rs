@@ -5,7 +5,7 @@
 //! For each set of 32 subband samples S[k]:
 //!
 //! 1. shift the 1024-entry vector V by 64;
-//! 2. V[i] = sum_k N[i][k] S[k], N[i][k] = cos((16 + i)(2k + 1) pi / 64),
+//! 2. `V[i] = sum_k N[i][k] S[k]`, `N[i][k] = cos((16 + i)(2k + 1) pi / 64)`,
 //!    i = 0..63 (matrixing);
 //! 3. build U from V: U[64i + j] = V[128i + j], U[64i + 32 + j] =
 //!    V[128i + 96 + j];
@@ -270,7 +270,7 @@ mod tests {
         let mut worst = 0.0f64;
         for _ in 0..200 {
             let mut s = [0.0f32; 32];
-            for x in s.iter_mut() {
+            for x in &mut s {
                 seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
                 *x = ((seed >> 8) as f32 / (1u32 << 24) as f32 - 0.5) * 0.5;
             }

@@ -8,10 +8,14 @@ use crate::header::{FrameHeader, Mode};
 
 /// One granule of one channel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one flag per field of the side information"
+)]
 pub struct GranuleInfo {
     /// Bits of scalefactors and Huffman data.
     pub part2_3_length: u16,
-    /// Pairs in the big_values region (at most 288).
+    /// Pairs in the `big_values` region (at most 288).
     pub big_values: u16,
     /// The quantiser step of the granule.
     pub global_gain: u8,
@@ -31,7 +35,7 @@ pub struct GranuleInfo {
     pub region0_count: u8,
     /// Bands in region 1, less one.
     pub region1_count: u8,
-    /// MPEG-1: transmitted; LSF: scalefac_compress >= 500 (not for the
+    /// MPEG-1: transmitted; LSF: `scalefac_compress` >= 500 (not for the
     /// intensity-coded right channel).
     pub preflag: bool,
     /// Scalefactors step by 2^1 rather than 2^0.5.
@@ -55,6 +59,12 @@ pub struct SideInfo {
 
 impl SideInfo {
     /// Parse side information (`b` starts right after the header and CRC).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`](crate::Error::Invalid) when `b` ends early or holds a
+    /// forbidden value: `big_values` above 288, `block_type` 0 with window
+    /// switching, a Huffman table that does not exist.
     pub fn parse(b: &[u8], h: &FrameHeader) -> Result<SideInfo> {
         let mut r = BitReader::new(b);
         let lsf = h.version.is_lsf();

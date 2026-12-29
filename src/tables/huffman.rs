@@ -1,5 +1,5 @@
 //! The Layer III Huffman code tables of ISO/IEC 11172-3 Annex B,
-//! Table 3-B.7: the 2-D tables for big_values pairs (x, y) and the two
+//! Table 3-B.7: the 2-D tables for `big_values` pairs (x, y) and the two
 //! 4-D tables (A and B) for the count1 quadruples (v, w, x, y).
 //!
 //! The standard lists, for each table, every (x, y) with its code length
@@ -481,12 +481,12 @@ pub(crate) static T24: PairTable = PairTable {
     ],
 };
 
-/// Count1 table A (count1table_select 0): codes and lengths by
+/// Count1 table A (`count1table_select` 0): codes and lengths by
 /// 8v + 4w + 2x + y.
 pub(crate) const QUAD_A_CODES: [u8; 16] = [1, 5, 4, 5, 6, 5, 4, 4, 7, 3, 6, 0, 7, 2, 3, 1];
 /// Lengths of count1 table A.
 pub(crate) const QUAD_A_LENS: [u8; 16] = [1, 4, 4, 5, 4, 6, 5, 6, 4, 5, 5, 6, 5, 6, 6, 6];
-/// Count1 table B (count1table_select 1): four bits, the complement of
+/// Count1 table B (`count1table_select` 1): four bits, the complement of
 /// 8v + 4w + 2x + y.
 pub(crate) const QUAD_B_CODES: [u8; 16] = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
 /// Lengths of count1 table B.
@@ -499,9 +499,9 @@ mod tests {
     fn check_complete_prefix_code(name: &str, codes: &[u32], lens: &[u8]) {
         assert_eq!(codes.len(), lens.len(), "{name}");
         // Kraft sum, exactly 1 for a complete code.
-        let max = *lens.iter().max().unwrap() as u32;
-        let kraft: u64 = lens.iter().map(|&l| 1u64 << (max - l as u32)).sum();
-        assert_eq!(kraft, 1u64 << max, "{name}: Kraft sum {} / 2^{max}", kraft);
+        let max = u32::from(*lens.iter().max().unwrap());
+        let kraft: u64 = lens.iter().map(|&l| 1u64 << (max - u32::from(l))).sum();
+        assert_eq!(kraft, 1u64 << max, "{name}: Kraft sum {kraft} / 2^{max}");
         for (i, (&c, &l)) in codes.iter().zip(lens).enumerate() {
             assert!(c >> l == 0, "{name}: code {i} longer than its length");
             for (j, (&c2, &l2)) in codes.iter().zip(lens).enumerate() {

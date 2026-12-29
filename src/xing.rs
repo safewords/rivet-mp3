@@ -109,6 +109,7 @@ pub enum InfoHeader {
 
 impl InfoHeader {
     /// Audio frames the header says follow it.
+    #[must_use]
     pub fn frames(&self) -> Option<u32> {
         match self {
             InfoHeader::Xing(x) => x.frames,
@@ -118,6 +119,7 @@ impl InfoHeader {
 
     /// (encoder delay, padding) in samples, when the header gives them.
     /// VBRI states a delay and no padding.
+    #[must_use]
     pub fn delay_padding(&self) -> Option<(u32, u32)> {
         match self {
             InfoHeader::Xing(x) => x.lame.as_ref().map(|l| (l.encoder_delay, l.padding)),

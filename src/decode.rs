@@ -40,11 +40,13 @@ pub struct Frame {
 
 impl Frame {
     /// Samples per channel.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.samples.len() / usize::from(self.channels.max(1))
     }
 
     /// No samples (a frame trimmed away entirely by gapless trimming).
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
@@ -66,12 +68,14 @@ pub struct FrameDecoder {
 
 impl FrameDecoder {
     /// A decoder that ignores CRC words (as most players do).
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Check each frame's CRC word, when it has one, and refuse frames whose
     /// CRC does not match ([`crate::Error::Invalid`]).
+    #[must_use]
     pub fn check_crc(mut self, check: bool) -> Self {
         self.check_crc = check;
         self
@@ -87,6 +91,12 @@ impl FrameDecoder {
 
     /// Decode one frame. `frame` is exactly the frame's bytes (its length
     /// gives the bit rate of a free-format frame).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`](crate::Error::Invalid) when the header is refused,
+    /// `frame` is shorter than its header says, its data breaks the syntax or,
+    /// with [`check_crc`](Self::check_crc), its CRC does not match.
     pub fn decode_frame(&mut self, frame: &[u8]) -> Result<Frame> {
         let h = FrameHeader::parse(frame)?;
         let bitrate = if h.is_free_format() {
@@ -122,7 +132,7 @@ impl FrameDecoder {
         match h.layer {
             Layer::I => layer12::decode_layer1(frame, &h, &mut self.subbands, self.check_crc)?,
             Layer::II => {
-                layer12::decode_layer2(frame, &h, bitrate, &mut self.subbands, self.check_crc)?
+                layer12::decode_layer2(frame, &h, bitrate, &mut self.subbands, self.check_crc)?;
             }
             Layer::III => {
                 let len = h.frame_len().unwrap_or(frame.len()).min(frame.len());
@@ -182,8 +192,8 @@ pub struct DecoderOptions {
     pub check_crc: bool,
     /// Treat every irregularity as an error instead of concealing it: bytes
     /// between frames, a CRC mismatch, a Layer III frame whose
-    /// main_data_begin points before the data received or into the bits an
-    /// earlier frame used, Huffman data that overruns part2_3_length.
+    /// `main_data_begin` points before the data received or into the bits an
+    /// earlier frame used, Huffman data that overruns `part2_3_length`.
     /// Default off. Meant for validating encoders.
     pub strict: bool,
 }
@@ -198,7 +208,7 @@ impl Default for DecoderOptions {
     }
 }
 
-/// Decodes an MPEG audio byte stream in any chunking: skips ID3v2 tags and
+/// Decodes an MPEG audio byte stream in any chunking: skips `ID3v2` tags and
 /// anything that is not a frame, confirms sync against the next frame's
 /// header, handles free format, recognises (and does not play) a Xing /
 /// Info / VBRI tag frame, and trims gapless delay and padding.
@@ -240,11 +250,13 @@ const MAX_FRAME: usize = 8192;
 
 impl Decoder {
     /// A decoder with [`DecoderOptions::default`].
+    #[must_use]
     pub fn new() -> Self {
         Self::with_options(DecoderOptions::default())
     }
 
     /// A decoder with the given options.
+    #[must_use]
     pub fn with_options(opts: DecoderOptions) -> Self {
         Self {
             opts,
@@ -265,34 +277,53 @@ impl Decoder {
 
     /// The Xing / Info / VBRI header of the stream, once the first frame has
     /// been seen.
+    #[must_use]
     pub fn info(&self) -> Option<&InfoHeader> {
         self.info.as_ref()
     }
 
     /// The stream's gapless figures, once the first frame has been seen and
     /// if its tag gives them.
+    #[must_use]
     pub fn gapless(&self) -> Option<Gapless> {
         self.gapless
     }
 
     /// Bytes skipped so far that were not frames (tags, garbage).
+    #[must_use]
     pub fn skipped_bytes(&self) -> u64 {
         self.skipped_bytes
     }
 
     /// Feed bytes; returns the frames they complete. Frames are held back
     /// until the next frame's header confirms them (or [`Self::flush`]).
+    ///
+    /// # Errors
+    ///
+    /// With [`DecoderOptions::strict`],
+    /// [`Error::Invalid`](crate::Error::Invalid) for the first irregularity
+    /// that option names or frame that does not decode; without it such a frame
+    /// comes out as silence and nothing is refused.
     pub fn decode(&mut self, bytes: &[u8]) -> Result<Vec<Frame>> {
         self.buf.extend_from_slice(bytes);
         self.drain(false)
     }
 
     /// No more bytes: decode what is buffered.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::decode`].
     pub fn flush(&mut self) -> Result<Vec<Frame>> {
         self.drain(true)
     }
 
     /// Decode a whole stream held in memory.
+    ///
+    /// # Errors
+    ///
+    /// None: the options are the defaults, under which nothing is refused (see
+    /// [`Self::decode`]).
     pub fn decode_all(bytes: &[u8]) -> Result<Vec<Frame>> {
         let mut d = Decoder::new();
         let mut out = d.decode(bytes)?;
@@ -481,7 +512,7 @@ impl Decoder {
                         self.clear_buf();
                         self.base += n as u64;
                         if let Ok(frame) = self.frames.decode_frame(&f) {
-                            self.emit(frame, &mut out)?;
+                            self.emit(frame, &mut out);
                         }
                     } else {
                         let n = self.data().len();
@@ -528,7 +559,7 @@ impl Decoder {
                     if self.opts.strict {
                         self.check_accounting(&frame)?;
                     }
-                    self.emit(frame, &mut out)?;
+                    self.emit(frame, &mut out);
                 }
                 Err(e) => {
                     if self.opts.strict {
@@ -546,7 +577,7 @@ impl Decoder {
                         layer3: None,
                         concealed: true,
                     };
-                    self.emit(frame, &mut out)?;
+                    self.emit(frame, &mut out);
                 }
             }
         }
@@ -612,7 +643,7 @@ impl Decoder {
     }
 
     /// Apply gapless trimming and push the frame.
-    fn emit(&mut self, mut frame: Frame, out: &mut Vec<Frame>) -> Result<()> {
+    fn emit(&mut self, mut frame: Frame, out: &mut Vec<Frame>) {
         let n = frame.len() as u64;
         let start = self.produced;
         self.produced += n;
@@ -630,6 +661,5 @@ impl Decoder {
             }
         }
         out.push(frame);
-        Ok(())
     }
 }

@@ -2,14 +2,15 @@
 //! band, and the side-information fields that go with it.
 //!
 //! The requantiser of ISO/IEC 11172-3 2.4.3.4.7.1 gives every line of a
-//! long band the step 2^(s/4) with s = global_gain - 210 -
-//! 2 (1 + scalefac_scale)(scalefac + preflag pretab), and of a short band's
-//! window s = global_gain - 210 - 8 subblock_gain - 2 (1 + scalefac_scale)
-//! scalefac. The quantiser is its inverse,
+//! long band the step `2^(s/4)` with
+//! `s = global_gain - 210 - 2 (1 + scalefac_scale)(scalefac + preflag pretab)`,
+//! and of a short band's window
+//! `s = global_gain - 210 - 8 subblock_gain - 2 (1 + scalefac_scale) scalefac`.
+//! The quantiser is its inverse,
 //! ix = nint((|xr| / 2^(s/4))^(3/4) - 0.0946) (Annex C's rounding).
 //!
 //! For each band the coarsest step whose noise stays within the band's
-//! allowance is found; global_gain is set by the coarsest band, and the
+//! allowance is found; `global_gain` is set by the coarsest band, and the
 //! other bands are brought down to their steps with scalefactors (and, in
 //! short blocks, subblock gains). A band whose scalefactor would exceed its
 //! field keeps the largest one (more noise than allowed there).
@@ -381,7 +382,7 @@ fn bits_for(max: u8) -> u8 {
     (8 - max.leading_zeros()) as u8
 }
 
-/// Pick the cheapest scalefac_compress that holds the scalefactors.
+/// Pick the cheapest `scalefac_compress` that holds the scalefactors.
 fn choose_scalefac_compress(q: &mut Quantised, short: bool, lsf: bool) {
     if lsf {
         // Table row 0 of 13818-3: four groups (6, 5, 5, 5 long bands; 3
