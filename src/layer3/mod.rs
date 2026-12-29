@@ -17,10 +17,10 @@ use crate::header::{FrameHeader, Mode};
 use crate::tables::layer3::{NR_OF_SFB, PRETAB, SFB_LONG, SFB_SHORT, SLEN, rate_index};
 use sideinfo::{GranuleInfo, SideInfo};
 
-/// Bytes of previous main data kept: main_data_begin is at most 511.
+/// Bytes of previous main data kept: `main_data_begin` is at most 511.
 const RESERVOIR_MAX: usize = 511;
 
-/// Antialias butterfly coefficients c_i (Table 3-B.9).
+/// Antialias butterfly coefficients `c_i` (Table 3-B.9).
 const CI: [f64; 8] = [
     -0.6, -0.535, -0.33, -0.185, -0.095, -0.041, -0.0142, -0.0037,
 ];
@@ -43,13 +43,13 @@ pub(crate) struct Scalefactors {
 /// [`crate::Frame::layer3`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Layer3Accounting {
-    /// main_data_begin, bytes.
+    /// `main_data_begin`, bytes.
     pub main_data_begin: usize,
-    /// Sum of part2_3_length over the frame's granules and channels, bits.
+    /// Sum of `part2_3_length` over the frame's granules and channels, bits.
     pub part2_3_bits: usize,
     /// Bytes of main data this frame carries after its side information.
     pub main_data_bytes: usize,
-    /// Every count1 region ended exactly at its part2_3_length (no code
+    /// Every count1 region ended exactly at its `part2_3_length` (no code
     /// word ran past it), and no Huffman field ran out.
     pub exact: bool,
 }
@@ -91,7 +91,7 @@ impl Layer3 {
 
     /// Clear the IMDCT overlap only (the bit reservoir is kept).
     pub(crate) fn reset_overlap(&mut self) {
-        for ch in self.overlap.iter_mut() {
+        for ch in &mut self.overlap {
             for sb in ch.iter_mut() {
                 sb.fill(0.0);
             }
@@ -100,7 +100,7 @@ impl Layer3 {
 
     /// Decode one frame into subband samples `out[slot][ch][sb]` (18 slots
     /// per granule). Returns the accounting; when the reservoir lacks the
-    /// bytes main_data_begin points back to (decoding started mid-stream),
+    /// bytes `main_data_begin` points back to (decoding started mid-stream),
     /// the frame decodes to silence and `Ok(None)` comes back.
     pub(crate) fn decode(
         &mut self,
@@ -190,7 +190,7 @@ impl Layer3 {
                     read_scalefactors_lsf(&mut r, gi, intensity_right)?
                 } else {
                     let prev = self.prev_sf[ch];
-                    let sf = read_scalefactors_mpeg1(&mut r, gi, &si.scfsi[ch], gr, &prev)?;
+                    let sf = read_scalefactors_mpeg1(&mut r, gi, si.scfsi[ch], gr, &prev)?;
                     self.prev_sf[ch] = sf;
                     sf
                 };
@@ -234,12 +234,10 @@ impl Layer3 {
         }
         // Antialias: all boundaries for long blocks, only the first for
         // mixed blocks, none for short.
-        let bounds = if !short {
-            31
-        } else if gi.mixed_block {
-            1
+        let bounds = if short {
+            usize::from(gi.mixed_block)
         } else {
-            0
+            31
         };
         let (cs_all, ca_all) = antialias_coefficients();
         for sb in 1..=bounds {
@@ -283,8 +281,8 @@ impl Layer3 {
     }
 }
 
-/// The antialias butterflies' cs_i = 1 / sqrt(1 + c_i^2) and
-/// ca_i = c_i / sqrt(1 + c_i^2) (2.4.3.4.10.1), computed once.
+/// The antialias butterflies' `cs_i = 1 / sqrt(1 + c_i^2)` and
+/// `ca_i = c_i / sqrt(1 + c_i^2)` (2.4.3.4.10.1), computed once.
 fn antialias_coefficients() -> &'static ([f64; 8], [f64; 8]) {
     static T: std::sync::OnceLock<([f64; 8], [f64; 8])> = std::sync::OnceLock::new();
     T.get_or_init(|| {
@@ -295,11 +293,11 @@ fn antialias_coefficients() -> &'static ([f64; 8], [f64; 8]) {
     })
 }
 
-/// MPEG-1 scalefactors (2.4.2.7, scale_factors()).
+/// MPEG-1 scalefactors (2.4.2.7, `scale_factors()`).
 fn read_scalefactors_mpeg1(
     r: &mut BitReader,
     gi: &GranuleInfo,
-    scfsi: &[bool; 4],
+    scfsi: [bool; 4],
     gr: usize,
     prev: &Scalefactors,
 ) -> Result<Scalefactors> {
@@ -344,7 +342,7 @@ fn read_scalefactors_mpeg1(
     Ok(sf)
 }
 
-/// LSF scalefactors (13818-3 2.4.3.2): scalefac_compress (9 bits) gives
+/// LSF scalefactors (13818-3 2.4.3.2): `scalefac_compress` (9 bits) gives
 /// four lengths and a row of [`NR_OF_SFB`]; for the right channel of an
 /// intensity-stereo frame the derivation differs.
 fn read_scalefactors_lsf(
@@ -353,20 +351,7 @@ fn read_scalefactors_lsf(
     intensity_right: bool,
 ) -> Result<Scalefactors> {
     let sfc = u32::from(gi.scalefac_compress);
-    let (slen, row) = if !intensity_right {
-        if sfc < 400 {
-            (
-                [(sfc >> 4) / 5, (sfc >> 4) % 5, (sfc % 16) >> 2, sfc % 4],
-                0,
-            )
-        } else if sfc < 500 {
-            let s = sfc - 400;
-            ([(s >> 2) / 5, (s >> 2) % 5, s % 4, 0], 1)
-        } else {
-            let s = sfc - 500;
-            ([s / 3, s % 3, 0, 0], 2)
-        }
-    } else {
+    let (slen, row) = if intensity_right {
         let s = sfc >> 1;
         if s < 180 {
             ([s / 36, (s % 36) / 6, (s % 36) % 6, 0], 3)
@@ -377,6 +362,17 @@ fn read_scalefactors_lsf(
             let s = s - 244;
             ([s / 3, s % 3, 0, 0], 5)
         }
+    } else if sfc < 400 {
+        (
+            [(sfc >> 4) / 5, (sfc >> 4) % 5, (sfc % 16) >> 2, sfc % 4],
+            0,
+        )
+    } else if sfc < 500 {
+        let s = sfc - 400;
+        ([(s >> 2) / 5, (s >> 2) % 5, s % 4, 0], 1)
+    } else {
+        let s = sfc - 500;
+        ([s / 3, s % 3, 0, 0], 2)
     };
     let block_index = match (gi.block_type == 2, gi.mixed_block) {
         (false, _) => 0,
@@ -436,9 +432,9 @@ fn read_scalefactors_lsf(
     Ok(sf)
 }
 
-/// Decode the big_values and count1 regions into `is`. Returns the index
+/// Decode the `big_values` and count1 regions into `is`. Returns the index
 /// after the last decoded (possibly nonzero) value and whether the data
-/// ended exactly at part2_3_length.
+/// ended exactly at `part2_3_length`.
 fn read_huffman(
     r: &mut BitReader,
     gi: &GranuleInfo,
@@ -456,18 +452,15 @@ fn read_huffman(
     let mut exact = true;
     while i + 4 <= 576 && r.remaining() > 0 {
         let save = r.pos();
-        match huffman::decode_quad(r, gi.count1_table_b) {
-            Ok(q) => {
-                is[i..i + 4].copy_from_slice(&q);
-                i += 4;
-            }
-            Err(_) => {
-                // A code word that would run past part2_3_length: the
-                // quadruple is discarded.
-                exact = false;
-                r.skip(r.end() - save).ok();
-                break;
-            }
+        if let Ok(q) = huffman::decode_quad(r, gi.count1_table_b) {
+            is[i..i + 4].copy_from_slice(&q);
+            i += 4;
+        } else {
+            // A code word that would run past part2_3_length: the
+            // quadruple is discarded.
+            exact = false;
+            r.skip(r.end() - save).ok();
+            break;
         }
     }
     if r.remaining() > 0 {
@@ -481,7 +474,7 @@ fn read_huffman(
     Ok((nz, exact))
 }
 
-/// region1 and region2 start lines (2.4.2.7 region0_count / region1_count;
+/// region1 and region2 start lines (2.4.2.7 `region0_count` / `region1_count`;
 /// with window switching: 36 lines for MPEG-1 short blocks — i.e. three
 /// short bands — and the eighth long band otherwise; no region 2).
 pub(crate) fn region_bounds(gi: &GranuleInfo, rate: usize) -> (usize, usize) {
@@ -538,9 +531,9 @@ pub(crate) fn pow43(v: i32) -> f64 {
 }
 
 /// Requantisation (2.4.3.4.7.1): long bands
-/// xr = sign(is)|is|^(4/3) 2^((global_gain - 210)/4) 2^-(sfm (sf + preflag pretab)),
-/// short bands 2^((global_gain - 210 - 8 subblock_gain[w])/4) 2^-(sfm sf[w]),
-/// sfm = 0.5 (1 + scalefac_scale).
+/// `xr = sign(is)|is|^(4/3) 2^((global_gain - 210)/4) 2^-(sfm (sf + preflag pretab))`,
+/// short bands `2^((global_gain - 210 - 8 subblock_gain[w])/4) 2^-(sfm sf[w])`,
+/// `sfm = 0.5 (1 + scalefac_scale)`.
 fn requantise(
     is: &[i32; 576],
     gi: &GranuleInfo,
@@ -633,6 +626,27 @@ fn reorder(x: &mut [f32; 576], mixed: bool, rate: usize) {
 /// Joint stereo processing for one granule (2.4.3.4.9; 13818-3 2.4.3.4
 /// for LSF intensity stereo).
 fn stereo(g: &mut GranuleData, gi: &[GranuleInfo; 2], h: &FrameHeader, rate: usize) {
+    /// The highest band (long 21, short 12) has no scalefactor and so no
+    /// transmitted intensity position. It continues the position of the
+    /// band below when that band is itself intensity-coded; when intensity
+    /// coding starts at the highest band, the position is 0. (The standards'
+    /// text leaves this open; this is what the ISO reference decoder's
+    /// output for the LSF test sequences `l3_20245`, `l3_20246`, `l3_20248` and
+    /// `l3_25208` shows, which a decoder carrying the position from band to
+    /// band, starting from 0, produces.)
+    fn last_band(
+        k: &dyn Fn(u8, u8) -> Option<(f64, f64)>,
+        below_coded: bool,
+        below: u8,
+        below_max: u8,
+    ) -> Option<(f64, f64)> {
+        if below_coded {
+            k(below, below_max)
+        } else {
+            k(0, u8::MAX)
+        }
+    }
+
     let ms = h.mode_extension & 2 != 0;
     let intensity = h.mode_extension & 1 != 0;
     let lsf = h.version.is_lsf();
@@ -758,26 +772,6 @@ fn stereo(g: &mut GranuleData, gi: &[GranuleInfo; 2], h: &FrameHeader, rate: usi
                     *line = kk;
                 }
             }
-        }
-    }
-    /// The highest band (long 21, short 12) has no scalefactor and so no
-    /// transmitted intensity position. It continues the position of the
-    /// band below when that band is itself intensity-coded; when intensity
-    /// coding starts at the highest band, the position is 0. (The standards'
-    /// text leaves this open; this is what the ISO reference decoder's
-    /// output for the LSF test sequences l3_20245, l3_20246, l3_20248 and
-    /// l3_25208 shows, which a decoder carrying the position from band to
-    /// band, starting from 0, produces.)
-    fn last_band(
-        k: &dyn Fn(u8, u8) -> Option<(f64, f64)>,
-        below_coded: bool,
-        below: u8,
-        below_max: u8,
-    ) -> Option<(f64, f64)> {
-        if below_coded {
-            k(below, below_max)
-        } else {
-            k(0, u8::MAX)
         }
     }
     let (l, r) = g.xr.split_at_mut(1);

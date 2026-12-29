@@ -1,9 +1,9 @@
 //! The Layer III IMDCT and its windows (ISO/IEC 11172-3 2.4.3.4.10.2,
 //! "IMDCT"), and the forward MDCT the encoder uses with the same windows.
 //!
-//! x_i = sum_{k=0}^{n/2-1} X_k cos(pi / (2n) (2i + 1 + n/2)(2k + 1)),
+//! `x_i = sum_{k=0}^{n/2-1} X_k cos(pi / (2n) (2i + 1 + n/2)(2k + 1))`,
 //! i = 0..n-1, n = 36 for long blocks and 12 for each of the three short
-//! windows. Windows by block_type:
+//! windows. Windows by `block_type`:
 //!
 //! - 0 (normal): sin(pi/36 (i + 1/2)), i = 0..35
 //! - 1 (start): the normal window's rising half, then 1 for i = 18..23,
@@ -110,7 +110,7 @@ pub(crate) fn imdct(x: &[f32], block_type: u8, out: &mut [f64; 36]) {
 
 crate::simd::multiversion! {
 fn imdct_dispatch(t: &Tables, x: &[f32], block_type: u8, out: &mut [f64; 36]) {
-    imdct_with(t, x, block_type, out)
+    imdct_with(t, x, block_type, out);
 }
 }
 
@@ -150,7 +150,7 @@ fn imdct_with(t: &Tables, x: &[f32], block_type: u8, out: &mut [f64; 36]) {
 /// the current granule's 18 of one subband) to 18 coefficients, for a long
 /// block type; or, for short blocks, the three windows' six coefficients
 /// each (window-major). Scaled so that `imdct` followed by overlap-add
-/// reconstructs the input: X_k = (2 / (n/2))... see the unit test.
+/// reconstructs the input: `X_k = (2 / (n/2))...` see the unit test.
 pub(crate) fn mdct(x: &[f64; 36], block_type: u8, out: &mut [f32; 18]) {
     let t = tables();
     if block_type == 2 {
@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn perfect_reconstruction() {
         let signal: Vec<f64> = (0..18 * 6)
-            .map(|i| ((i * 37 % 23) as f64 - 11.0) / 13.0)
+            .map(|i| (f64::from(i * 37 % 23) - 11.0) / 13.0)
             .collect();
         for seq in [
             [0, 0, 0, 0, 0],

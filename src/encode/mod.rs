@@ -93,6 +93,7 @@ pub const ENCODER_DELAY: u32 = 528;
 
 /// The Layer III sampling frequency to resample other input to: the input
 /// rate if it is one, otherwise the nearest.
+#[must_use]
 pub fn coding_rate(input: u32) -> u32 {
     let all = SAMPLE_RATES.iter().flatten().copied();
     if all.clone().any(|r| r == input) {
@@ -199,7 +200,7 @@ pub struct Encoder {
     /// Reservoir: unused main-data bytes at the end of the pending frames.
     free_tail: usize,
     pending: VecDeque<Pending>,
-    /// CBR padding accumulator (in 1/sample_rate of a slot).
+    /// CBR padding accumulator (in `1/sample_rate` of a slot).
     pad_acc: u64,
     frames_out: u64,
     bytes_out: u64,
@@ -315,6 +316,11 @@ impl Encoder {
     /// An encoder for `cfg`; refuses a sampling frequency Layer III does not
     /// code, a channel count other than 1 or 2, or a bit rate off the
     /// version's table.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Config`](crate::Error::Config) for each of those, and for a VBR
+    /// quality above 9.
     pub fn new(cfg: EncoderConfig) -> Result<Encoder> {
         let (vi, si) = SAMPLE_RATES
             .iter()
@@ -589,8 +595,17 @@ impl Encoder {
     }
 
     fn analyse_granule(&mut self, g: u64) {
+        /// The butterflies' coefficients.
+        const CI: [f64; 8] = [
+            -0.6, -0.535, -0.33, -0.185, -0.095, -0.041, -0.0142, -0.0037,
+        ];
+
         let now = self.attack(g);
         let next = self.attack(g + 1);
+        #[allow(
+            clippy::match_same_arms,
+            reason = "one arm per rule, tried in this order"
+        )]
         let bt = match (self.prev_block, now, next) {
             (_, true, _) if matches!(self.prev_block, 1 | 2) => 2,
             (1, _, _) => 2, // a start block must be followed by a short one
@@ -653,9 +668,6 @@ impl Encoder {
                 }
                 // Forward antialias butterflies (the inverse of the
                 // decoder's).
-                const CI: [f64; 8] = [
-                    -0.6, -0.535, -0.33, -0.185, -0.095, -0.041, -0.0142, -0.0037,
-                ];
                 for sb in 1..32 {
                     for (i, &c) in CI.iter().enumerate() {
                         let cs = 1.0 / (1.0 + c * c).sqrt();
@@ -666,7 +678,7 @@ impl Encoder {
                         xr[18 * sb + i] = (bd * cs - bu * ca) as f32;
                     }
                 }
-                for v in xr[self.cutoff_long..].iter_mut() {
+                for v in &mut xr[self.cutoff_long..] {
                     *v = 0.0;
                 }
                 let mask = self.psy.long(&xr, self.channels[ch].prev_thr.as_ref());
@@ -720,7 +732,7 @@ impl Encoder {
         h.frame_len().unwrap_or(0) - h.header_len() - h.side_info_len()
     }
 
-    /// Largest main_data_begin allowed: the 9- (8-) bit field, and the
+    /// Largest `main_data_begin` allowed: the 9- (8-) bit field, and the
     /// decoder's 7680-bit input buffer less the frame.
     fn reservoir_max(&self, frame_bytes: usize) -> usize {
         let field = if self.lsf { 255 } else { 511 };
@@ -941,7 +953,7 @@ impl Encoder {
             }
         }
         for _ in 0..9 {
-            let mid = 0.5 * (lo + hi);
+            let mid = f64::midpoint(lo, hi);
             let q = quantise_all(self, mid);
             if fits(&q) {
                 best = q;
@@ -1066,7 +1078,7 @@ impl Encoder {
             total_slots - used - (self.free_tail + slot)
         };
         debug_assert_eq!(skip_tail, 0);
-        for p in self.pending.iter_mut() {
+        for p in &mut self.pending {
             let cap = p.bytes.len() - p.slot_start - p.filled;
             if cap == 0 || data.is_empty() {
                 continue;

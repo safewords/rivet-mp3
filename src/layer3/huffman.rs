@@ -187,7 +187,7 @@ pub(crate) fn decode_quad(r: &mut BitReader, table_b: bool) -> Result<[i32; 4]> 
         ((sym >> 1) & 1) as i32,
         (sym & 1) as i32,
     ];
-    for v in q.iter_mut() {
+    for v in &mut q {
         if *v != 0 && r.bit()? {
             *v = -*v;
         }

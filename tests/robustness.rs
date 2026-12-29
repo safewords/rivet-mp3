@@ -179,7 +179,7 @@ fn tags_around_the_frames_are_skipped() {
     assert_eq!(d.skipped_bytes(), 10 + 257 + 128);
 }
 
-/// Free format: the same frames with bitrate_index 0 decode identically,
+/// Free format: the same frames with `bitrate_index` 0 decode identically,
 /// the frame length found from the distance between syncs.
 #[test]
 fn free_format() {

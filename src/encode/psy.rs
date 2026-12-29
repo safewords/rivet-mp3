@@ -275,7 +275,7 @@ impl Psy {
         for b in 0..13 {
             let lo = usize::from(self.short_edges[b]);
             let w = usize::from(self.short_edges[b + 1]) - lo;
-            for spec in win.iter_mut() {
+            for spec in &mut win {
                 spec[lo..lo + w].copy_from_slice(&x[i..i + w]);
                 i += w;
             }
@@ -306,7 +306,9 @@ fn full_scale_energy(sample_rate: u32) -> (f64, f64) {
     let mut slots = Vec::new();
     for blk in 0..n / 32 {
         let input: Vec<f32> = (0..32)
-            .map(|i| ((2.0 * PI * f * (blk * 32 + i) as f64) / f64::from(sample_rate)).sin() as f32)
+            .map(|i| {
+                ((2.0 * PI * f * f64::from(blk * 32 + i)) / f64::from(sample_rate)).sin() as f32
+            })
             .collect();
         let mut s = [0.0; 32];
         a.run(&input, &mut s);
@@ -411,7 +413,7 @@ mod tests {
         assert!(!t.granule(&quiet));
         assert!(!t.granule(&quiet));
         let mut hit = quiet.clone();
-        for v in hit[300..].iter_mut() {
+        for v in &mut hit[300..] {
             *v += 0.5 * if (v.to_bits() & 1) == 0 { 1.0 } else { -1.0 };
         }
         assert!(t.granule(&hit));

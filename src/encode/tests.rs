@@ -1,6 +1,6 @@
 //! Round trips through this crate's decoder, run strictly (every CRC
 //! checked, the bit reservoir accounted exactly, every Huffman region ending
-//! at its part2_3_length), measured by SNR and by noise-to-mask ratio per
+//! at its `part2_3_length`), measured by SNR and by noise-to-mask ratio per
 //! scalefactor band under the encoder's own psychoacoustic model.
 
 use super::*;
@@ -40,11 +40,11 @@ fn programme(seconds: f64, rate: u32, nch: usize) -> Vec<f32> {
         let f0 = notes[k % notes.len()];
         let mut note = 0.0;
         for h in 1..12 {
-            let fh = f0 * h as f64;
+            let fh = f0 * f64::from(h);
             if fh > fs * 0.45 {
                 break;
             }
-            note += (2.0 * PI * fh * tn).sin() * (-tn * (3.0 + h as f64)).exp() / h as f64;
+            note += (2.0 * PI * fh * tn).sin() * (-tn * (3.0 + f64::from(h))).exp() / f64::from(h);
         }
         let pad = 0.06
             * ((2.0 * PI * 130.81 * t).sin()
@@ -349,7 +349,7 @@ fn label(c: &Case) -> String {
 }
 
 /// The configuration matrix. Every case: strict decode (CRC, reservoir
-/// accounting, part2_3_length), exact gapless length, tag fields; and
+/// accounting, `part2_3_length`), exact gapless length, tag fields; and
 /// quality floors. `MP3_ENCODER_REPORT=1` prints the table.
 #[test]
 fn round_trips() {
@@ -549,7 +549,7 @@ fn mid_side_follows_correlation() {
 }
 
 /// The bit reservoir is accounted exactly: walking the frames, each
-/// frame's main_data_begin never exceeds the bytes the frames before it
+/// frame's `main_data_begin` never exceeds the bytes the frames before it
 /// left unused, nor the field's range.
 #[test]
 fn reservoir_accounting() {

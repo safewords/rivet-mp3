@@ -1,8 +1,8 @@
 //! Layer III tables other than the Huffman codes: scalefactor bands
 //! (ISO/IEC 11172-3 Table 3-B.8; ISO/IEC 13818-3 Table B.2 for 16, 22.05
 //! and 24 kHz; the MPEG-2.5 rates as publicly documented), pretab
-//! (Table 3-B.6), the scalefactor lengths of scalefac_compress (2.4.2.7)
-//! and the LSF nr_of_sfb table (13818-3 2.4.3.2).
+//! (Table 3-B.6), the scalefactor lengths of `scalefac_compress` (2.4.2.7)
+//! and the LSF `nr_of_sfb` table (13818-3 2.4.3.2).
 
 /// Long-block scalefactor band boundaries (23 entries, 0..=576) by
 /// sampling frequency, in [`crate::FrameHeader::sample_rate`] order:
@@ -39,7 +39,7 @@ pub(crate) const PRETAB: [u8; 22] = [
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 2, 0,
 ];
 
-/// MPEG-1 scalefac_compress -> (slen1, slen2), 2.4.2.7.
+/// MPEG-1 `scalefac_compress` -> (slen1, slen2), 2.4.2.7.
 pub(crate) const SLEN: [(u8, u8); 16] = [
     (0, 0),
     (0, 1),
@@ -59,9 +59,9 @@ pub(crate) const SLEN: [(u8, u8); 16] = [
     (4, 3),
 ];
 
-/// nr_of_sfb_block[table][block_index][group] (13818-3 2.4.3.2): rows are
-/// the six slen derivations of scalefac_compress (three without intensity
-/// stereo on the channel, three with), block_index 0 for long blocks, 1
+/// `nr_of_sfb_block[table][block_index][group]` (13818-3 2.4.3.2): rows are
+/// the six slen derivations of `scalefac_compress` (three without intensity
+/// stereo on the channel, three with), `block_index` 0 for long blocks, 1
 /// short, 2 mixed.
 pub(crate) const NR_OF_SFB: [[[u8; 4]; 3]; 6] = [
     [[6, 5, 5, 5], [9, 9, 9, 9], [6, 9, 9, 9]],
